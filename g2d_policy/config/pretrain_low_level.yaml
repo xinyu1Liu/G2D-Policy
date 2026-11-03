@@ -1,0 +1,31 @@
+defaults:
+  - low_level
+  - override task: g2d_pretrain
+  - override method: hp_scratch
+  - _self_
+
+name: pretrain_low_level
+
+dataloader:
+  batch_size: 128
+  num_workers: 8
+  shuffle: False
+  pin_memory: True
+  persistent_workers: False
+  prefetch_factor: 4
+
+val_dataloader:
+  batch_size: 128
+  num_workers: 8
+  shuffle: False
+  pin_memory: True
+  persistent_workers: False
+
+training:
+  num_epochs: 5
+  normalizer:                   # fit on training trajectories sampled from every grasp type
+    trajs_per_group: 10
+    seed: 42
+  val_max_batches: 200
+  lr_schedule_steps: 1000000000 # cosine over a very long horizon: ~constant lr after warmup
+  checkpoint_every_steps: 5000

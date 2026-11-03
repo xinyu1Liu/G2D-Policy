@@ -1,0 +1,7 @@
+# @package _global_
+# Hierarchical policy trained from scratch on the task demos only.
+name: hp_scratch
+policy:
+  use_manual_adaptor: false
+training:
+  pretrained_ckpt: null

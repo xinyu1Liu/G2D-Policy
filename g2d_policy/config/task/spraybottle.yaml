@@ -1,0 +1,39 @@
+name: spraybottle
+
+shape_meta:
+  obs:
+    point_cloud:
+      shape: [1024, 6]
+      type: point_cloud
+    imagin_robot:
+      shape: [16, 3]
+      type: point_cloud
+    goal_gripper_pcd:
+      shape: [16, 3]
+      type: point_cloud
+    agent_pos:
+      shape: [74]
+      type: low_dim
+  action:
+    shape: [22]
+
+dataset:
+  _target_: g2d_policy.dataset.dexcraft_dataset.DexCraftDataset
+  dataset_path: data/dexcraft/spraybottle/demo_obs.hdf5
+  shape_meta: ${task.shape_meta}
+  n_demo: 100
+  horizon: ${horizon}
+  pad_before: ${eval:'${n_obs_steps}-1'}
+  pad_after: ${eval:'${n_action_steps}-1'}
+  n_obs_steps: ${n_obs_steps}
+  seed: 42
+  val_ratio: 0.0
+
+env_runner:
+  _target_: g2d_policy.env_runner.dexcraft_runner.DexCraftRunner
+  task_name: SprayBottle-v1
+  n_episodes: 500
+  max_steps: 800
+  n_obs_steps: ${n_obs_steps}
+  n_action_steps: ${n_action_steps}
+  save_video: false

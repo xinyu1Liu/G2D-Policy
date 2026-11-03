@@ -1,0 +1,94 @@
+defaults:
+  - task: spraybottle
+  - _self_
+  - method: g2d_policy
+
+name: low_level
+task_name: ${task.name}
+shape_meta: ${task.shape_meta}
+
+horizon: 16
+n_obs_steps: 2
+n_action_steps: 4
+
+policy:
+  _target_: g2d_policy.policy.dp3.DP3
+  shape_meta: ${shape_meta}
+  horizon: ${horizon}
+  n_obs_steps: ${n_obs_steps}
+  n_action_steps: ${n_action_steps}
+  use_manual_adaptor: false
+  condition_type: film
+  use_down_condition: true
+  use_mid_condition: true
+  use_up_condition: true
+  diffusion_step_embed_dim: 128
+  down_dims: [512, 1024, 2048]
+  kernel_size: 5
+  n_groups: 8
+  use_pc_color: false
+  pointcloud_encoder_cfg:
+    in_channels: 6              # xyz + one-hot(scene, hand, goal hand)
+    encoder_output_dim: 60
+    attention_num_heads: 3
+    attention_num_layers: 2
+  noise_scheduler:
+    _target_: g2d_policy.model.diffusion.ddim_scheduler.DDIMScheduler   # copy of diffusers 0.11.1's DDIMScheduler
+    num_train_timesteps: 100
+    beta_start: 0.0001
+    beta_end: 0.02
+    beta_schedule: squaredcos_cap_v2
+    clip_sample: True
+    set_alpha_to_one: True
+    steps_offset: 0
+    prediction_type: sample
+  num_inference_steps: 10
+
+ema:
+  _target_: g2d_policy.model.diffusion.ema_model.EMAModel
+  update_after_step: 0
+  inv_gamma: 1.0
+  power: 0.75
+  min_value: 0.0
+  max_value: 0.9999
+
+dataloader:
+  batch_size: 128
+  num_workers: 8
+  shuffle: True
+  pin_memory: True
+  persistent_workers: False
+
+optimizer:
+  _target_: torch.optim.AdamW
+  lr: 1.0e-4
+  betas: [0.95, 0.999]
+  eps: 1.0e-8
+  weight_decay: 1.0e-6
+
+training:
+  device: "cuda:0"
+  seed: 42
+  pretrained_ckpt: null
+  lr_scheduler: cosine
+  lr_warmup_steps: 500
+  num_epochs: 500
+  use_ema: True
+  checkpoint_every: 50
+  max_train_steps: null
+  tqdm_interval_sec: 1.0
+
+eval:
+  ckpt: ???
+  high_level_ckpt: ???
+  use_ema: False
+
+logging:
+  project: g2d_policy
+  name: ${name}_${task_name}
+  group: null
+  mode: disabled                # set to online to log to wandb
+
+hydra:
+  run:
+    dir: data/outputs/${now:%Y.%m.%d}/${now:%H.%M.%S}_${name}_${task_name}

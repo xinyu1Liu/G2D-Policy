@@ -1,0 +1,27 @@
+name: g2d_pretrain
+
+shape_meta:
+  obs:
+    point_cloud:
+      shape: [1024, 6]
+      type: point_cloud
+    imagin_robot:
+      shape: [16, 3]
+      type: point_cloud
+    goal_gripper_pcd:
+      shape: [16, 3]
+      type: point_cloud
+    agent_pos:
+      shape: [91]
+      type: low_dim
+  action:
+    shape: [28]
+
+dataset:
+  _target_: g2d_policy.dataset.g2d_pretrain_dataset.G2DPretrainDataset
+  dataset_path: data/g2d_pretrain
+  shape_meta: ${task.shape_meta}
+  horizon: ${horizon}
+  n_obs_steps: ${n_obs_steps}
+  n_val_per_group: 10
+  seed: 42

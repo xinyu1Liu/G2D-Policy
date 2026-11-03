@@ -1,0 +1,25 @@
+__pycache__/
+*.egg-info/
+build/
+dist/
+
+# data, runs and checkpoints (README: data/, ckpts/)
+data/
+ckpts/
+outputs/
+multirun/
+wandb/
+*.zarr.zip
+*.zarr.zip.lock
+*.ckpt
+*.pt
+*.hdf5
+*.npy
+*.mp4
+
+# environments and editors
+.pixi/
+.venv/
+.vscode/
+.idea/
+.DS_Store
