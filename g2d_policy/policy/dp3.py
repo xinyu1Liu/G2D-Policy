@@ -28,42 +28,29 @@ SHADOW_ACTION_DIM = 28
 LEAP_TO_SHADOW_JOINT = [4, 0, 8, 12, 5, 1, 9, 13, 6, 2, 10, 14, -1, -1, -1, -1, -1, 7, 3, -1, 11, 15]
 # LEAP joint i <- Shadow joint SHADOW_TO_LEAP_JOINT[i]
 SHADOW_TO_LEAP_JOINT = [1, 5, 9, 18, 0, 4, 8, 17, 2, 6, 10, 20, 3, 7, 11, 21]
-# Shadow hand joints in hand-controller order (action slots, controller targets) and in URDF order (qpos, qvel)
-SHADOW_HAND_JOINTS = ['FFJ4', 'FFJ3', 'FFJ2', 'FFJ1', 'MFJ4', 'MFJ3', 'MFJ2', 'MFJ1', 'RFJ4', 'RFJ3', 'RFJ2', 'RFJ1',
-                      'LFJ5', 'LFJ4', 'LFJ3', 'LFJ2', 'LFJ1', 'THJ5', 'THJ4', 'THJ3', 'THJ2', 'THJ1']
-SHADOW_HAND_JOINTS_URDF = ['FFJ4', 'MFJ4', 'RFJ4', 'LFJ5', 'THJ5', 'FFJ3', 'MFJ3', 'RFJ3', 'LFJ4', 'THJ4', 'FFJ2',
-                           'MFJ2', 'RFJ2', 'LFJ3', 'THJ3', 'FFJ1', 'MFJ1', 'RFJ1', 'LFJ2', 'THJ2', 'LFJ1', 'THJ1']
 
 # State layouts (DexCraft obs['state']):
 #   LEAP 74-D:   [0:6] xArm qpos, [6:22] hand qpos (controller order), [22:44] qvel,
 #                [44:51] arm target pose (xyz, wxyz), [51:67] hand targets, [67:74] tcp pose
 #   Shadow 91-D: [0:6] base qpos (x, y, z, rz, ry, rx), [6:28] hand qpos (URDF order), [28:56] qvel,
 #                [56:62] base targets (x, y, z, rx, ry, rz), [62:84] hand targets (controller order), [84:91] tcp pose
-# Hand joint entries go to their corresponding Shadow joints (others zero); arm/base blocks and tcp pose are copied
-# by position. Limitation: xArm joint angles do not correspond to the base x/y/z/rotations, and leap[50] (qz of the
-# arm target pose) is dropped.
-
-
-def _leap_to_shadow_state_indices():
-    pairs = [(i, i) for i in range(6)]                  # arm joint qpos -> floating-base qpos
-    pairs += [(28 + i, 22 + i) for i in range(6)]       # arm joint qvel -> floating-base qvel
-    pairs += [(56 + i, 44 + i) for i in range(6)]       # arm target pose (xyz, qw, qx, qy) -> base targets
-    pairs += [(84 + i, 67 + i) for i in range(7)]       # tcp pose
-    for leap_joint, slot in enumerate(SHADOW_TO_LEAP_JOINT):
-        urdf_idx = SHADOW_HAND_JOINTS_URDF.index(SHADOW_HAND_JOINTS[slot])
-        pairs += [(6 + urdf_idx, 6 + leap_joint),       # qpos
-                  (34 + urdf_idx, 28 + leap_joint),     # qvel
-                  (62 + slot, 51 + leap_joint)]         # hand controller target
-    shadow_idx, leap_idx = zip(*pairs)
-    return list(shadow_idx), list(leap_idx)
-
-
-SHADOW_STATE_IDX, LEAP_STATE_IDX = _leap_to_shadow_state_indices()
+# The state is copied block by block into the Shadow layout; slots outside the blocks stay zero. Unlike the action
+# (LEAP_TO_SHADOW_JOINT), hand entries keep the LEAP order rather than moving to their corresponding Shadow joints,
+# and leap[50] (qz of the arm target pose) is dropped. This is the mapping the paper's G2D-Policy results were
+# fine-tuned with; fine-tuning adapts the pretrained network to it.
+LEAP_TO_SHADOW_STATE_BLOCKS = (  # (Shadow start, LEAP start, length)
+    (0, 0, 22),     # arm qpos + hand qpos
+    (28, 22, 22),   # arm qvel + hand qvel
+    (56, 44, 6),    # arm target pose (xyz, qw, qx, qy)
+    (62, 51, 16),   # hand targets
+    (84, 67, 7),    # tcp pose
+)
 
 
 def leap_state_to_shadow(state):
     out = torch.zeros(*state.shape[:-1], SHADOW_STATE_DIM, device=state.device, dtype=state.dtype)
-    out[..., SHADOW_STATE_IDX] = state[..., LEAP_STATE_IDX]
+    for shadow_start, leap_start, length in LEAP_TO_SHADOW_STATE_BLOCKS:
+        out[..., shadow_start:shadow_start + length] = state[..., leap_start:leap_start + length]
     return out
 
 

@@ -68,10 +68,18 @@ To use another location, pass `training.pretrained_ckpt=<path>` when fine-tuning
 
 ## Finetuning on DexCraft
 
-`task.dataset.n_demo` selects the first 20, 50, or 100 task demonstrations. Use the same task and
-demo budget for both policy levels.
+`task.dataset.n_demo` selects the first 20, 50, or 100 task demonstrations for the low-level policy.
 
-Train the **high-level subgoal policy**:
+The paper's simulation results use one **high-level subgoal policy** per task for every method and demo
+budget. These checkpoints are on the [DexCraft dataset page](https://huggingface.co/datasets/YingYuan0414/DexCraft)
+under `checkpoints/high_level/<task>.pt`. To reproduce the paper, download them and skip high-level training:
+
+```sh
+huggingface-cli download YingYuan0414/DexCraft --repo-type dataset --local-dir data/dexcraft_hf \
+    --include "checkpoints/high_level/*"
+```
+
+To train your own high-level subgoal policy instead:
 
 ```sh
 python scripts/train_high_level.py task=spraybottle task.dataset.n_demo=20 \
@@ -97,13 +105,17 @@ runs write to `data/outputs/<date>/<time>_<name>_<task>/`.
 
 ## Evaluation
 
-Supply the matching task and method, along with both policy checkpoints:
+Supply the matching task and method, along with both policy checkpoints. To reproduce the paper, use the
+released high-level checkpoint of the task:
 
 ```sh
 python scripts/eval.py task=spraybottle method=g2d_policy \
     eval.ckpt=data/outputs/g2d_policy/spraybottle_n20/checkpoints/latest.ckpt \
-    eval.high_level_ckpt=data/outputs/high_level/spraybottle_n20/high_level.pt
+    eval.high_level_ckpt=data/dexcraft_hf/checkpoints/high_level/SprayBottle-v1.pt
 ```
+
+A high-level policy you trained yourself goes in the same place, e.g.
+`eval.high_level_ckpt=data/outputs/high_level/spraybottle_n20/high_level.pt`.
 
 Evaluation runs 500 episodes by default (`task.env_runner.n_episodes`) and writes the success rate
 to `eval_results.txt` in the run directory. Add `task.env_runner.save_video=true` to record videos.
